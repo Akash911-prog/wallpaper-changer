@@ -11,6 +11,7 @@ use std::{
     rc::Rc,
     sync::{Arc, Condvar, Mutex},
     thread,
+    time::Duration,
 };
 
 use display_info::DisplayInfo;
@@ -146,8 +147,11 @@ fn spawn_thumbnail_worker(
                     }
                 }
 
-                match image_handling::decode_thumbnail_buffer(&paths[idx], thumb_width, thumb_height)
-                {
+                match image_handling::decode_thumbnail_buffer(
+                    &paths[idx],
+                    thumb_width,
+                    thumb_height,
+                ) {
                     Ok(buffer) => {
                         if let Ok(mut state) = lock.lock() {
                             if state.shutdown {
@@ -194,7 +198,42 @@ fn spawn_thumbnail_worker(
     })
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+#[cfg(windows)]
+fn focus_gallery_window() {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
+        SetForegroundWindow,
+    };
+    use windows::core::w;
+
+    unsafe {
+        let Ok(hwnd) = FindWindowW(None, w!("Wallpaper Gallery")) else {
+            return;
+        };
+        let fg = GetForegroundWindow();
+        let fg_tid = if !fg.is_invalid() {
+            GetWindowThreadProcessId(fg, None)
+        } else {
+            0
+        };
+        let cur_tid = GetCurrentThreadId();
+        let attached =
+            fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(fg_tid, cur_tid, true).as_bool();
+
+        let _ = SetForegroundWindow(hwnd);
+        let _ = BringWindowToTop(hwnd);
+
+        if attached {
+            let _ = AttachThreadInput(fg_tid, cur_tid, false);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn focus_gallery_window() {}
+
+fn main() -> Result<String, Box<dyn Error>> {
     let config = load_config()?;
     info!("Config loaded: wallpaper_dir={}", config.wallpaper_dir);
 
@@ -255,26 +294,32 @@ fn main() -> Result<(), Box<dyn Error>> {
     let sync_for_nav = worker_sync.clone();
     ui.on_active_index_changed(move |new_index| {
         if new_index >= 0 {
-            request_thumbnail_window(&model_for_nav, &sync_for_nav, new_index as usize, WINDOW_RADIUS);
+            request_thumbnail_window(
+                &model_for_nav,
+                &sync_for_nav,
+                new_index as usize,
+                WINDOW_RADIUS,
+            );
         }
     });
 
-    let ui_weak = ui.as_weak();
     let model_for_quit = model;
-    ui.on_quit_app(move || {
-        if let Some(ui) = ui_weak.upgrade() {
-            let idx = ui.get_active_index();
-            if idx >= 0 {
-                if let Some(selected) = model_for_quit.row_data(idx as usize) {
-                    info!("Selected wallpaper [{}]: {}", idx, selected.path);
-                }
-            }
-        }
-        info!("Quit requested by user");
+    ui.on_quit_app(|| {
         let _ = slint::quit_event_loop();
     });
 
+    // When launched from a global hotkey, Windows may leave the new frameless window
+    // without foreground focus; force-activate it once the event loop has created the HWND.
+    slint::Timer::single_shot(Duration::from_millis(20), focus_gallery_window);
+
     ui.run()?;
+
+    let idx = ui.get_active_index();
+    let path = (idx >= 0)
+        .then(|| model_for_quit.row_data(idx as usize))
+        .flatten()
+        .map(|t| t.path.to_string());
+    // path: Option<String>, do your set-wallpaper thing here
 
     // Signal background decoder to exit cleanly.
     if let Ok(mut state) = worker_sync.0.lock() {
@@ -283,7 +328,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let _ = worker_handle.join();
 
-    Ok(())
+    match path {
+        Some(path) => {
+            info!("Selected wallpaper path: {}", path);
+            Ok(path)
+        }
+        None => {
+            info!("No wallpaper Selected");
+            Err("No wallpaper selected".into())
+        }
+    }
 }
 
 fn scan_folder(config: Config) -> Result<Vec<PathBuf>, std::io::Error> {
@@ -312,7 +366,7 @@ fn get_display_size() -> Result<(u32, u32), Box<dyn Error>> {
 
     match sizes.get(0) {
         Some(size) => {
-            info!("Using display[1]: {}x{}", size.1, size.0);
+            info!("Using display[0]: {}x{}", size.1, size.0);
             Ok(*size)
         }
         None => {
@@ -322,13 +376,13 @@ fn get_display_size() -> Result<(u32, u32), Box<dyn Error>> {
     }
 }
 
-pub fn init_ui() {
+pub fn init_ui() -> Result<String, Box<dyn Error>> {
     // Initialise logger for the gallery package (safe to call once).
     if let Err(e) = shared::logger::init("gallery") {
         eprintln!("[gallery] logger init failed: {}", e);
     }
     info!("gallery::init_ui — starting up");
-    let _ = main();
+    main()
 }
 
 pub fn load_config() -> Result<Config, config::ParseError> {
@@ -368,14 +422,18 @@ mod tests {
 
         // n = 2
         assert_eq!(
-            (0..2).map(|i| circular_distance(i, 0, 2)).collect::<Vec<_>>(),
+            (0..2)
+                .map(|i| circular_distance(i, 0, 2))
+                .collect::<Vec<_>>(),
             vec![0, -1]
         );
         assert_eq!(effective_radius(2, 3), 0);
 
         // n = 3
         assert_eq!(
-            (0..3).map(|i| circular_distance(i, 2, 3)).collect::<Vec<_>>(),
+            (0..3)
+                .map(|i| circular_distance(i, 2, 3))
+                .collect::<Vec<_>>(),
             vec![1, -1, 0]
         );
         assert_eq!(effective_radius(3, 3), 1);

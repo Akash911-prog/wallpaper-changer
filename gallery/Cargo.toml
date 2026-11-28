@@ -10,6 +10,13 @@ image = "0.25"
 shared = { path = "../shared" }
 log = "0.4"
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [build-dependencies]
 slint-build = "1.19.0"
 

@@ -11,6 +11,7 @@ export component AppWindow inherits Window {
     forward-focus: root-scope;
 
     // window properties
+    title: "Wallpaper Gallery";
     no-frame: true;
     background: #0000004d;
 
@@ -29,6 +30,8 @@ export component AppWindow inherits Window {
 
     // Root focused keybinds
     root-scope := FocusScope {
+        width: 100%;
+        height: 100%;
         KeyBinding {
             keys: @keys(RightArrow);
             activated => {

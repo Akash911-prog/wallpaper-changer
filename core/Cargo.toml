@@ -7,3 +7,5 @@ edition = "2024"
 gallery = { path = "../gallery" }
 shared = { path = "../shared" }
 log = "0.4"
+global-hotkey = "0.10"
+windows = "0.62.2"
