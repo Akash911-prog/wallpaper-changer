@@ -1,16 +1,36 @@
 import { Button, VerticalBox } from "std-widgets.slint";
 
 
-export struct ThumbNail { id: int, image: image, path: string }
+// export struct ThumbNail { image: image, path: string, loaded: bool }
+export struct ThumbNail {path: string}
 
 export component AppWindow inherits Window {
+    // callbacks
+    callback quit-app();
+    forward-focus: root-scope;
+
+    // window properties
     no-frame: true;
     background: transparent;
+
+    // property / states
     in property <[ThumbNail]> thumbnails;
     in property <length> item-width: 520px;
     in property <length> item-height: 290px;
     in property <ThumbNail> active-thumbnail;
 
+    // Root focused keybinds
+    root-scope := FocusScope {
+        // App-wide Shortcuts
+        KeyBinding {
+            keys: @keys(Return);
+            activated => {
+                root.quit-app()
+            }
+        }
+    }
+
+    // widgets
     Flickable {
         content-width: thumbnails.length * item-width;
         for thumbnails[i] in thumbnails: Rectangle {
