@@ -5,6 +5,10 @@
         "dont",
         "frameless",
         "Initialise",
-        "initialises"
+        "initialises",
+        "SENDCHANGE",
+        "SETDESKWALLPAPER",
+        "SPIF",
+        "UPDATEINIFILE"
     ]
 }

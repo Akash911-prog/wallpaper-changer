@@ -5,6 +5,7 @@ pub mod config;
 pub mod image_handling;
 
 use std::{
+    cell::Cell,
     error::Error,
     fs,
     path::{Path, PathBuf},
@@ -304,7 +305,15 @@ fn main() -> Result<String, Box<dyn Error>> {
     });
 
     let model_for_quit = model;
-    ui.on_quit_app(|| {
+
+    let confirmed = Rc::new(Cell::new(false));
+    let c = confirmed.clone();
+    ui.on_quit_app(move || {
+        c.set(true);
+        let _ = slint::quit_event_loop();
+    });
+
+    ui.on_exit(|| {
         let _ = slint::quit_event_loop();
     });
 
@@ -315,7 +324,8 @@ fn main() -> Result<String, Box<dyn Error>> {
     ui.run()?;
 
     let idx = ui.get_active_index();
-    let path = (idx >= 0)
+    let path = confirmed
+        .get()
         .then(|| model_for_quit.row_data(idx as usize))
         .flatten()
         .map(|t| t.path.to_string());

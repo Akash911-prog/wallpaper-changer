@@ -1,4 +1,8 @@
-use std::thread;
+use core::set_wallpaper;
+use std::{
+    path::{Path, PathBuf},
+    thread,
+};
 
 use gallery::init_ui;
 use global_hotkey::{
@@ -41,7 +45,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Ok(event) = receiver.recv() else { break };
         if event.id == hotkey_id && event.state == HotKeyState::Pressed {
             match init_ui() {
-                Ok(path) => debug!("Chosen Path: {}", path),
+                Ok(path) => {
+                    debug!("Chosen Path: {}", path);
+                    let clean: PathBuf = Path::new(&path).components().collect();
+                    info!("clean path: {}", clean.display());
+                    let _ = set_wallpaper(clean.to_str().unwrap());
+                }
                 Err(e) => info!("No selection: {}", e),
             }
             // Drain any hotkey presses/repeats queued while the gallery was open.
