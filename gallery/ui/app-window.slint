@@ -1,45 +1,118 @@
-import { Button, VerticalBox } from "std-widgets.slint";
-
-
-// export struct ThumbNail { image: image, path: string, loaded: bool }
-export struct ThumbNail {path: string}
+export struct ThumbNail {
+    image: image,
+    path: string,
+    loaded: bool,
+}
 
 export component AppWindow inherits Window {
     // callbacks
     callback quit-app();
+    callback active-index-changed(int);
     forward-focus: root-scope;
 
     // window properties
     no-frame: true;
-    background: transparent;
+    background: #0000004d;
 
     // property / states
     in property <[ThumbNail]> thumbnails;
     in property <length> item-width: 520px;
     in property <length> item-height: 290px;
-    in property <ThumbNail> active-thumbnail;
+    in property <int> radius: 3;
+    in-out property <int> active-index: 0;
+
+    private property <int> count: root.thumbnails.length;
+    private property <int> half-count: Math.floor(root.count / 2);
+    private property <int> effective-radius: root.count > 0
+        ? Math.min(root.radius, Math.floor((root.count - 1) / 2))
+        : 0;
 
     // Root focused keybinds
     root-scope := FocusScope {
-        // App-wide Shortcuts
+        KeyBinding {
+            keys: @keys(RightArrow);
+            activated => {
+                if (root.count > 0) {
+                    root.active-index = Math.mod(root.active-index + 1, root.count);
+                    root.active-index-changed(root.active-index);
+                }
+            }
+        }
+
+        KeyBinding {
+            keys: @keys(LeftArrow);
+            activated => {
+                if (root.count > 0) {
+                    root.active-index = Math.mod(root.active-index + root.count - 1, root.count);
+                    root.active-index-changed(root.active-index);
+                }
+            }
+        }
+
         KeyBinding {
             keys: @keys(Return);
             activated => {
-                root.quit-app()
+                root.quit-app();
+            }
+        }
+
+        KeyBinding {
+            keys: @keys(Escape);
+            activated => {
+                root.quit-app();
             }
         }
     }
 
-    // widgets
-    Flickable {
-        content-width: thumbnails.length * item-width;
-        for thumbnails[i] in thumbnails: Rectangle {
-            width: item-width;
-            height: item-height;
-            x: i * item-width;
-            background: #ffffff;
-            border-color: #000000;
-            border-width: 2px;
+    // Centered circular selection strip (no Flickable / no padding)
+    for item[i] in root.thumbnails: Rectangle {
+        private property <int> d: root.count > 0
+            ? Math.mod(i - root.active-index + root.count + root.half-count, root.count) - root.half-count
+            : 0;
+        private property <bool> in-window: Math.abs(d) <= root.effective-radius;
+        private property <bool> is-active: d == 0;
+
+        visible: in-window;
+        width: root.item-width;
+        height: root.item-height;
+        x: (root.width - self.width) / 2 + d * root.item-width;
+        y: is-active
+            ? (root.height - self.height) / 2 - 12px
+            : (root.height - self.height) / 2;
+
+        clip: true;
+        border-radius: 8px;
+        background: #1e1e2e;
+        border-color: is-active ? #89b4fa : #313244;
+        border-width: is-active ? 4px : 2px;
+        opacity: is-active ? 1.0 : 0.85;
+
+        animate x {
+            duration: 200ms;
+            easing: ease-out;
+        }
+        animate y {
+            duration: 200ms;
+            easing: ease-out;
+        }
+        animate opacity {
+            duration: 200ms;
+            easing: ease-out;
+        }
+        animate border-width {
+            duration: 200ms;
+            easing: ease-out;
+        }
+        animate border-color {
+            duration: 200ms;
+            easing: ease-out;
+        }
+
+        if item.loaded: Image {
+            source: item.image;
+            width: 100%;
+            height: 100%;
+            image-fit: cover;
         }
     }
 }

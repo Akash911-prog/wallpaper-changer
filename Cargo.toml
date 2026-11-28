@@ -2,3 +2,6 @@
 resolver = "3"
 default-members = ["core"]
 members = ["core", "gallery", "shared"]
+
+[profile.dev.package."*"]
+opt-level = 2

@@ -5,3 +5,5 @@ edition = "2024"
 
 [dependencies]
 gallery = { path = "../gallery" }
+shared = { path = "../shared" }
+log = "0.4"

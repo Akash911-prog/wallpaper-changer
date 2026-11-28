@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 slint = "1.19.0"
 display-info = "0.5.10"
+image = "0.25"
+shared = { path = "../shared" }
+log = "0.4"
 
 [build-dependencies]
 slint-build = "1.19.0"
